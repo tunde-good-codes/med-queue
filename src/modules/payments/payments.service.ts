@@ -18,6 +18,8 @@ import { randomBytes } from 'crypto';
 import { Queue } from 'bullmq';
 import { InjectQueue } from '@nestjs/bullmq';
 import { PaginationQueryDto } from 'src/shared/dto/pagination-query.dto';
+import { QueueService } from '../queue/queue.service';
+import { UserRole } from '../auth/entities/auth.entity';
 
 @Injectable()
 export class PaymentService {
@@ -27,6 +29,7 @@ export class PaymentService {
     @InjectRepository(Appointment)
     private readonly appointmentRepository: Repository<Appointment>,
     private readonly paystackService: PaystackService,
+    private readonly queueService: QueueService,
     @InjectQueue('verify-payment')
     private readonly verifyPaymentQueue: Queue,
   ) {}
@@ -86,7 +89,7 @@ export class PaymentService {
       appointmentId,
       patientId,
       reference,
-      amount: amountInKobo,
+      amount: appointment.fee,
       status: PaymentStatus.PENDING,
     });
     await this.paymentRepository.save(payment);
@@ -136,6 +139,7 @@ export class PaymentService {
         (payment.paidAt = new Date()),
         (appointment.appointmentStatus = AppointmentStatus.CONFIRMED),
         (appointment.paymentStatus = AppointmentPaymentStatus.PAID));
+      await this.queueService.createEntryForAppointment(appointment);
     } else {
       ((payment.status = PaymentStatus.FAILED),
         (appointment.appointmentStatus = AppointmentStatus.CANCELLED));
@@ -148,16 +152,14 @@ export class PaymentService {
   async findPaymentHistory(patientId: string, query: PaginationQueryDto) {
     const { limit = 5, page = 1 } = query;
 
-    const skip = Math.floor(page - 1) ** limit;
+    const skip = Math.floor(page - 1) * limit;
     const [payments, total] = await this.paymentRepository.findAndCount({
       where: {
         patientId,
       },
       skip,
       take: limit,
-      order: {
-        paidAt: 'DESC',
-      },
+      order: { createdAt: 'DESC' },
     });
 
     return {
@@ -166,13 +168,12 @@ export class PaymentService {
     };
   }
 
-
-    async findOne(id: string, requesterId: string) {
+  async findOne(id: string, requesterId: string, requesterRole: UserRole) {
     const payment = await this.paymentRepository.findOne({ where: { id } });
     if (!payment) {
       throw new NotFoundException('Payment not found');
     }
-    if (payment.patientId !== requesterId) {
+    if (requesterRole !== UserRole.ADMIN && payment.patientId !== requesterId) {
       throw new ForbiddenException('You do not have access to this payment');
     }
     return payment;

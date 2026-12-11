@@ -8,11 +8,13 @@ import { PaymentsController } from './payments.controller';
 import { PaymentService } from "./payments.service";
 import { PaymentProcessor } from "./payments.processor";
 import { PaystackModule } from "src/infrastructure/paystack/paystackt.module";
+import { QueueService } from "../queue/queue.service";
+import { QueueModule } from "../queue/queue.module";
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Payment, Appointment]),
-    PaystackModule,
+    PaystackModule,QueueModule,
     BullModule.registerQueue({ name: 'verify-payment' }),
   ],
   controllers: [PaymentsController],

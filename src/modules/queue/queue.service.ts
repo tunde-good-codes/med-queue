@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { QueueRepo } from './entities/queue';
 import { Appointment } from '../appointments/entitities/appointment.entity';
-import { Schedule } from '../doctors/schedule.entity'; // adjust path to your actual file
+import { Schedule } from '../doctors/schedule.entity'; 
 import { QueueStatus, QUEUE_TRANSITIONS } from './types/queue';
 import { QueueGateway } from './queue.gateway';
 
@@ -15,6 +15,9 @@ export class QueueService {
 
     @InjectRepository(Schedule)
     private readonly scheduleRepository: Repository<Schedule>,
+
+    @InjectRepository(Appointment)
+    private readonly appointmentRepository: Repository<Appointment>,
 
     private readonly queueGateway: QueueGateway,
   ) {}
@@ -84,15 +87,21 @@ async getDoctorQueue(doctorId: string) {
     order: { position: 'ASC' },
   });
 }
-
 async call(entry: QueueRepo) {
   this.transition(entry, QueueStatus.CALLED);
   entry.calledAt = new Date();
   const saved = await this.queueRepository.save(entry);
 
-  this.queueGateway.emitToUser(saved.appointmentId, 'queue:your_turn', {
-    message: 'You are next. Please proceed to the consultation room.',
+  const appointment = await this.appointmentRepository.findOne({
+    where: { id: saved.appointmentId },
   });
+
+  if (appointment) {
+    this.queueGateway.emitToUser(appointment.patientId, 'queue:your_turn', {
+      message: 'You are next. Please proceed to the consultation room.',
+    });
+  }
+
   return saved;
 }
 

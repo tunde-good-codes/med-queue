@@ -87,6 +87,6 @@ export class PaymentsController {
   @ApiGetService('get a  payment with id for appointment')
   @UseGuards(JwtAuthGuard)
   async findOne(@Req() req: any, @Param('id', ParseUUIDPipe) id: string) {
-    return this.paymentsService.findOne(id, req.user.id);
+    return this.paymentsService.findOne(id, req.user.id, req.user.role);
   }
 }

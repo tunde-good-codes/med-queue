@@ -7,9 +7,10 @@ import { QueueGateway } from './queue.gateway';
 import { QueueController } from './queue.controller';
 import { DoctorsModule } from '../doctors/doctors.module';
 import { Doctor } from "../doctors/doctor.entity";
+import { Appointment } from "../appointments/entitities/appointment.entity";
 
 @Module({
-  imports: [TypeOrmModule.forFeature([QueueRepo, Schedule, Doctor]), DoctorsModule],
+  imports: [TypeOrmModule.forFeature([QueueRepo, Schedule, Doctor, Appointment]), DoctorsModule],
   controllers: [QueueController],
   providers: [QueueService, QueueGateway],
   exports: [QueueService],
